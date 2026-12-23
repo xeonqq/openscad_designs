@@ -42,6 +42,7 @@ cam_lens_base_h     = 2.25;     // base height above PCB
 cam_lens_h          = 2.25;     // lens height above base
 cam_lens_d          = 8.8;      // round aperture diameter (~Ø7.4-8 mm v2 barrel + clearance)
 cam_lens_clearance  = 0.25;     // clearance on each side and in front of base
+cam_lens_base_extra_depth = 1.0; // extra depth for the square base recess into the front wall
 cam_lens_guard      = 1.0;      // rim projects at least this far beyond lens
 
 // Optical axis is NOT centred on the 4 mounting holes: per RPI-CAM-V2_1 it is
@@ -85,7 +86,10 @@ bcx = bracket_w / 2;
 standoff_h_cam  = 2.0;
 standoff_r_cam  = 2.5;
 // The PCB front rests standoff_h_cam behind the front wall's inner face.
-lens_base_recess = max(0, cam_lens_base_h - standoff_h_cam + cam_lens_clearance);
+// Cap the square recess so at least 0.8 mm of the front wall remains intact.
+lens_base_recess = min(wall - 0.8,
+                       max(0, cam_lens_base_h - standoff_h_cam
+                              + cam_lens_clearance + cam_lens_base_extra_depth));
 lens_rim_projection = max(0, cam_lens_base_h + cam_lens_h
                              - standoff_h_cam - wall + cam_lens_guard);
 
