@@ -9,12 +9,11 @@ include<../roundedcube.scad>;
 // Direct derivative of pi_camera_v3_mount.scad: same bracket,
 // foot and attachment interface.  Differences from the v3 part:
 //   - PCB is 23.862 mm tall and 1.0 mm thick (v3: 24 / 1.4)
-//   - round Ø10 lens aperture instead of the v3 11 mm square
-//   - v2 lens holder is 9.462 × 8.5 mm with a ~Ø8 round barrel
-//   - v2 lens stack is shallower (~6 mm above the PCB)
+//   - square relief for the lens base and a round lens aperture
+//   - protective rim projects beyond the lens
 //
 // Housing encloses the Pi Camera v2 PCB with:
-//   - round lens aperture on the front face (v2 barrel is round)
+//   - recessed lens base and raised protective rim around the aperture
 //   - open back for PCB insertion
 //   - 4 × screw-through standoffs from the front
 //   - ribbon-cable slots at the top and bottom
@@ -37,18 +36,21 @@ cam_hole_spacing_x  = 21;       // mounting-hole pitch in X  21 mm (2 mm from ea
 cam_hole_spacing_z  = 12.5;     // mounting-hole pitch in Z  12.5 mm (20.8 on drawing)
 cam_hole_from_bottom = 2.0;     // holes nearest this edge 2.0 mm in
 cam_hole_d          = 2.2;      // ⌀2.20 mm mounting holes
-cam_protrusion      = 6.0;      // v2 lens/housing protrusion from PCB front (~5-6 mm)
-// The v2 lens holder is 9.462 × 8.5 mm with a round front barrel (⌀ ~8 mm),
-// so the aperture is a circle rather than the v3's 11 mm square.
-cam_lens_d          = 10.0;
+cam_protrusion      = 6.0;      // cavity depth allowance above the PCB
+cam_lens_base_w     = 8.5;      // square base on PCB
+cam_lens_base_h     = 2.25;     // base height above PCB
+cam_lens_h          = 2.25;     // lens height above base
+cam_lens_d          = 8.8;      // round aperture diameter (~Ø7.4-8 mm v2 barrel + clearance)
+cam_lens_clearance  = 0.25;     // clearance on each side and in front of base
+cam_lens_guard      = 1.0;      // rim projects at least this far beyond lens
 
-// Optical axis is NOT centred on the 4 mounting holes: it is level
-// with the hole row that is 14.5 mm from the board's bottom edge,
-// 6.25 mm above the hole-pattern centre.
-cam_optical_from_bottom = 14.5; // lens optical axis height above the bottom edge
+// Optical axis is NOT centred on the 4 mounting holes: per RPI-CAM-V2_1 it is
+// 9.462 mm from the ribbon edge (23.862 - 9.462 = 14.400 mm from the bottom
+// edge), 6.15 mm above the hole-pattern centre.
+cam_optical_from_bottom = 14.4; // lens optical axis height above the bottom edge
 
 // ─── Ribbon cable ────────────────────────────────────────────
-ribbon_w            = 16;       // ribbon cable width
+ribbon_w            = 18;       // 16 mm FFC ribbon cable + 2 mm print clearance
 ribbon_h            = 1.5;      // slot height (thickness clearance)
 
 // ─── Attachment to coral_mini_mount (must match) ─────────────
@@ -79,8 +81,13 @@ bracket_w = housing_w;
 bcx = bracket_w / 2;
 
 // Standoffs inside – PCB rests against these from the back
-standoff_h_cam  = 1.5;
+// 2.0 mm clears the front-side Sunny flex connector (J2).
+standoff_h_cam  = 2.0;
 standoff_r_cam  = 2.5;
+// The PCB front rests standoff_h_cam behind the front wall's inner face.
+lens_base_recess = max(0, cam_lens_base_h - standoff_h_cam + cam_lens_clearance);
+lens_rim_projection = max(0, cam_lens_base_h + cam_lens_h
+                             - standoff_h_cam - wall + cam_lens_guard);
 
 // ─── Derived positions ──────────────────────────────────────
 // Everything starts at Z=0 (flat bottom for 3D printing)
@@ -121,8 +128,16 @@ module housing_shell()
         difference()
         {
             // Outer box – same Z=0 base as foot
-            roundedcube([housing_w, housing_d, housing_total_h],
-                        radius = corner_r, center = false);
+            union()
+            {
+                roundedcube([housing_w, housing_d, housing_total_h],
+                            radius = corner_r, center = false);
+
+                translate([housing_w/2, housing_d - 0.01, lens_center_z])
+                    rotate([-90, 0, 0])
+                        cylinder(h = lens_rim_projection + 0.01,
+                                 r = cam_lens_d/2 + wall, $fn = 60);
+            }
 
             // Inner cavity (open at the back, Y=0 side)
             // Floor sits 0.3 mm below the foot top so the lower standoffs
@@ -130,11 +145,19 @@ module housing_shell()
             translate([wall, -1, foot_thick - 0.3])
                 cube([housing_inner_w, housing_inner_d + 1, housing_inner_h + 0.3]);
 
-            // Round lens aperture through the front wall (v2 barrel),
-            // offset up to the true optical axis.
+            // Square relief for the base where it enters the front wall.
+            translate([housing_w/2 - cam_lens_base_w/2 - cam_lens_clearance,
+                       housing_d - wall - 0.01,
+                       lens_center_z - cam_lens_base_w/2 - cam_lens_clearance])
+                cube([cam_lens_base_w + 2 * cam_lens_clearance,
+                      lens_base_recess + 0.01,
+                      cam_lens_base_w + 2 * cam_lens_clearance]);
+
+            // Round lens aperture continues through the protective rim.
             translate([housing_w/2, housing_d - wall - 1, lens_center_z])
                 rotate([-90, 0, 0])
-                    cylinder(h = wall + 2, r = cam_lens_d/2, $fn = 60);
+                    cylinder(h = wall + lens_rim_projection + 2,
+                             r = cam_lens_d/2, $fn = 60);
 
             // Ribbon cable slot through the bottom wall
             translate([housing_w/2 - ribbon_w/2, -1, 0])
