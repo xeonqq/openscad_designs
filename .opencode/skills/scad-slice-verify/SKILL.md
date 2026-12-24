@@ -101,6 +101,7 @@ Viewer capabilities:
 - 3D WebGL toolpath with color-coded move types (perimeter, external, infill/solid, bridge/overhang, skirt, travel), bed grid, orbit (drag), pan (Shift+drag), zoom (scroll), Iso/Top/Front/Reset presets.
 - Layer slider (accumulative up to the chosen layer) and All layers toggle, plus Show travel moves / Show bed grid checkboxes.
 - Print parameters panel populated from the G-code's embedded effective config, plus a collapsible full settings table.
+- **SCP to OctoPrint** button: POST `/api/upload` copies the served G-code via `scp` to `qq@<host>:~/.octoprint/uploads/`. It tries `octopi.local` first and falls back to `192.168.178.124`; the host field overrides this. Note `octopi.local` does not resolve on this client because no mDNS/Avahi resolver is installed (`avahi-daemon` absent, `/etc/nsswitch.conf` has no `mdns4_minimal`, `systemd-resolved` MulticastDNS commented out), so SCP succeeds via the IP. SSH key auth is already configured; OctoPrint's upload folder on the Pi is `~/.octoprint/uploads/` (not `./octoprint/uploads/`).
 - Endpoints: `/api/gcode` (JSON moves, layers, metadata, params) and `/api/preview.png?layer=N&size=800` (static top-down PNG render).
 
 Stop the server with `kill $(pgrep -f '^python3 gcode_viewer/server.py$')`.

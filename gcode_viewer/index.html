@@ -59,6 +59,12 @@
     <label class="check"><input type="checkbox" id="travels" checked> Show travel moves</label>
     <label class="check"><input type="checkbox" id="grid" checked> Show bed grid</label>
 
+    <h2>OctoPrint</h2>
+    <div class="row"><button id="upload-btn">SCP to OctoPrint</button></div>
+    <label>Host override (blank tries octopi.local, then 192.168.178.124)</label>
+    <input type="text" id="upload-host" placeholder="192.168.178.124" style="width:100%;box-sizing:border-box;background:#0b1020;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px 8px">
+    <div class="hint" id="upload-status"></div>
+
     <h2>Print parameters</h2>
     <div class="params" id="params"></div>
 
@@ -315,6 +321,30 @@ const PARAM_ROWS = [
   ["Max print height", "max_print_height"],
   ["Acceleration", "default_acceleration"],
 ];
+
+document.getElementById("upload-btn").onclick = async () => {
+  const btn = document.getElementById("upload-btn");
+  const status = document.getElementById("upload-status");
+  const host = document.getElementById("upload-host").value.trim();
+  btn.disabled = true;
+  status.textContent = "Uploading...";
+  try {
+    const r = await fetch("/api/upload", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(host ? {hosts: [host]} : {})
+    });
+    const d = await r.json();
+    const failed = (d.attempts || []).filter(a => !a.ok);
+    const notes = failed.map(a => `${a.host}: ${(a.error || "failed").split("\n")[0]}`).join(" · ");
+    status.textContent = d.ok
+      ? `Uploaded to ${d.target}` + (notes ? ` (${notes})` : "")
+      : "Upload failed: " + ((d.attempts || [{}])[0].error || "unknown");
+  } catch (e) {
+    status.textContent = "Upload error: " + e;
+  }
+  btn.disabled = false;
+};
 
 function showParams(p) {
   const fmt = (k, v) => {

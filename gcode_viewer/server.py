@@ -1,7 +1,9 @@
 import argparse
 import json
 import math
+import re
 import struct
+import subprocess
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -191,6 +193,30 @@ def render_png(data, layer=None, size=800):
             + chunk(b"IEND", b""))
 
 
+OCTOPRINT_HOSTS = ["octopi.local", "192.168.178.124"]
+OCTOPRINT_USER = "qq"
+OCTOPRINT_DEST = "~/.octoprint/uploads/"
+
+
+def scp_upload(gcode_path, hosts):
+    attempts = []
+    for host in hosts:
+        if not re.fullmatch(r"[A-Za-z0-9._-]+", host):
+            attempts.append({"host": host, "ok": False, "error": "invalid host"})
+            continue
+        target = f"{OCTOPRINT_USER}@{host}:{OCTOPRINT_DEST}"
+        proc = subprocess.run(
+            ["scp", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", str(gcode_path), target],
+            capture_output=True, text=True,
+        )
+        ok = proc.returncode == 0
+        attempts.append({"host": host, "ok": ok, "target": target,
+                         "error": (proc.stderr or proc.stdout).strip()})
+        if ok:
+            return {"ok": True, "host": host, "target": target, "attempts": attempts}
+    return {"ok": False, "attempts": attempts}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -223,6 +249,18 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send_bytes(b"Not found", "text/plain", 404)
 
+    def do_POST(self):
+        if urlparse(self.path).path != "/api/upload":
+            self.send_bytes(b"Not found", "text/plain", 404)
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        body = json.loads(self.rfile.read(length) or b"{}")
+        hosts = body.get("hosts") or OCTOPRINT_HOSTS
+        if isinstance(hosts, str):
+            hosts = [hosts]
+        result = scp_upload(GCODE_PATH, hosts[:4])
+        self.send_bytes(json.dumps(result).encode(), "application/json", 200 if result["ok"] else 502)
+
 
 def main():
     parser = argparse.ArgumentParser(description="Serve an interactive G-code preview")
@@ -231,8 +269,9 @@ def main():
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
-    global DATA
-    DATA = parse_gcode(Path(args.gcode))
+    global DATA, GCODE_PATH
+    GCODE_PATH = Path(args.gcode)
+    DATA = parse_gcode(GCODE_PATH)
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     print(f"G-code viewer: http://{args.host}:{args.port}/ ({DATA['meta']['file']}, {DATA['meta']['layers']} layers)", flush=True)
     server.serve_forever()
