@@ -2,6 +2,7 @@ import argparse
 import re
 import subprocess
 import tempfile
+from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +35,22 @@ def slice_once(slicer, inis, stl, out, rotation, supports):
     return {"filament": fil, "time": time, "warning": warning}
 
 
+def material_of(inis):
+    material = None
+    for ini in inis:
+        for line in ini.read_text(errors="replace").splitlines():
+            m = re.match(r"\s*filament_type\s*=\s*(\S+)", line)
+            if m:
+                material = m.group(1)
+    return material.upper() if material else inis[-1].stem.replace("printer_", "").upper()
+
+
+def render_stl(scad, out):
+    proc = subprocess.run(["openscad", "-o", str(out), str(scad)], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stdout + proc.stderr)
+
+
 def seconds(text):
     if not text:
         return 0
@@ -45,16 +62,25 @@ def seconds(text):
 
 def main():
     parser = argparse.ArgumentParser(description="Find the orientation needing the least support and slice it")
-    parser.add_argument("stl", nargs="?", default=str(ROOT / "model.stl"))
+    parser.add_argument("model", nargs="?", default=str(ROOT / "model.stl"))
     parser.add_argument("--ini", nargs="+", default=[str(ROOT / "printer_pla.ini")])
-    parser.add_argument("-o", "--output", default=str(ROOT / "output.gcode"))
+    parser.add_argument("-o", "--output")
     parser.add_argument("--slicer", default="prusa-slicer")
     args = parser.parse_args()
 
-    stl, output = Path(args.stl), Path(args.output)
+    model = Path(args.model)
     inis = [Path(i) for i in args.ini]
+    material = material_of(inis)
+    default_name = f"{model.stem}_{material}_{date.today().isoformat()}.gcode"
+    output = Path(args.output) if args.output else ROOT / "gcode" / default_name
+    output.parent.mkdir(parents=True, exist_ok=True)
     results = []
     with tempfile.TemporaryDirectory() as tmp:
+        if model.suffix.lower() == ".scad":
+            stl = Path(tmp) / f"{model.stem}.stl"
+            render_stl(model, stl)
+        else:
+            stl = model
         for label, rot in ORIENTATIONS:
             base = slice_once(args.slicer, inis, stl, Path(tmp) / f"{label}_nosup.gcode", rot, False)
             entry = {"label": label, "rotation": rot, "warning": base["warning"], "support": 0.0, "time": base["time"]}
