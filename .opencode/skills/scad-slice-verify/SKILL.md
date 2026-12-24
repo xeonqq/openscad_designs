@@ -60,7 +60,9 @@ Use the profile chosen in step 0: `printer_pla.ini` (PLA) or `printer_petg.ini` 
 | `retract_speed` / `deretract_speed` / `retract_lift` | `40` / `25` mm/s / `0.2` mm (PETG retraction speeds: `35` / `20`) |
 | `default_acceleration` | `500` mm/s² |
 
-The `start_gcode` and `end_gcode` are adapted from `old_cura/start_end.gcode` (Ender 3 custom Cura start/end): `G28`, `G29` auto bed leveling, two priming lines along Y, and a retract/wipe/present-print ending. PrusaSlicer placeholder syntax differs from Cura: `{machine_depth}` is not valid (use the literal bed depth `235`), and extruder temperatures are vectors (`{first_layer_temperature[0]}` rather than `{first_layer_temperature}`). `M109 S{first_layer_temperature[0]}` is placed at the start so the nozzle reaches printing temperature before `G29` and priming; `G29` requires firmware with a bed-leveling probe.
+The `start_gcode` and `end_gcode` are adapted from the Ender 3 custom Cura start/end: `G28`, `G29` auto bed leveling, two priming lines along Y, and a retract/wipe/present-print ending. PrusaSlicer placeholder syntax differs from Cura: `{machine_depth}` is not valid (use the literal bed depth `235`), and extruder temperatures are vectors (`{first_layer_temperature[0]}` rather than `{first_layer_temperature}`). `M109 S{first_layer_temperature[0]}` is placed at the start so the nozzle reaches printing temperature before `G29` and priming; `G29` requires firmware with a bed-leveling probe.
+
+G-code output convention: save to `gcode/<scad_basename>.gcode` (e.g. `Qbot/pi_camera_v2_mount.scad` → `gcode/pi_camera_v2_mount.gcode`). The `gcode/` folder and `*.stl` are gitignored.
 
 To change material, temperature, speed, or supports, edit the chosen profile (`printer_pla.ini` or `printer_petg.ini`) and re-slice. All example commands below use `--load <profile>`; substitute the profile from step 0.
 
@@ -71,26 +73,26 @@ PrusaSlicer's CLI does **not** search orientations for minimal supports: `--load
 `gcode_viewer/optimize_orientation.py` does this automatically:
 
 ```bash
-python3 gcode_viewer/optimize_orientation.py model.stl --ini <profile.ini> -o output.gcode
+python3 gcode_viewer/optimize_orientation.py model.stl --ini <profile.ini> -o gcode/<scad_basename>.gcode
 ```
 
-It slices each orientation (`0`, `rx90`, `rx-90`, `rx180`, `ry90`, `ry-90`, `ry180`) with supports off: if PrusaSlicer warns that supports are needed, it also slices with `--support-material=1` and measures the extra filament. It picks the orientation with the least support filament (tie-break: print time), then writes the final `output.gcode` with `--support-material=1` for that placement, or supports off if none were needed.
+`--ini` accepts one or more profiles. It slices each orientation (`0`, `rx90`, `rx-90`, `rx180`, `ry90`, `ry-90`, `ry180`) with supports off: if PrusaSlicer warns that supports are needed, it also slices with `--support-material=1` and measures the extra filament. It picks the orientation with the least support filament (tie-break: print time), then writes the final G-code with `--support-material=1` for that placement, or supports off if none were needed.
 
-For `Qbot/pi_camera_v2_mount.scad` the winner is `--rotate-x -90`: 365.5 mm support filament vs 530.4 mm in the original orientation (and 1242–1626 mm for the others), 57m 4s vs 1h 3m 40s, total 2610.47 mm filament, 184 layers, 27.0 mm tall. Equivalent manual command:
+For `Qbot/pi_camera_v2_mount.scad` the winner is `--rotate-x -90`: 365.5 mm support filament vs 530.4 mm in the original orientation (and 1242–1626 mm for the others). Equivalent manual command:
 
 ```bash
 prusa-slicer --load <profile.ini> --rotate-x -90 --support-material=1 \
-  --export-gcode -o output.gcode model.stl
+  --export-gcode -o gcode/pi_camera_v2_mount.gcode model.stl
 ```
 
-PrusaSlicer embeds all effective settings and estimates near the **end** of `output.gcode` (`; filament used [mm] = ...`, `; estimated printing time (normal mode) = ...`, `; prusaslicer_config = begin` ... `end`). Warnings such as `Floating bridge anchors` mean supports may be needed; a design with unavoidable overhangs can also be redesigned to remove them.
+PrusaSlicer embeds all effective settings and estimates near the **end** of the G-code file (`; filament used [mm] = ...`, `; estimated printing time (normal mode) = ...`, `; prusaslicer_config = begin` ... `end`). Warnings such as `Floating bridge anchors` mean supports may be needed; a design with unavoidable overhangs can also be redesigned to remove them.
 
 ## 4. Render and verify with the 3D viewer server
 
 `gcode_viewer/server.py` (stdlib + numpy) and `gcode_viewer/index.html` (WebGL, no external dependencies) are committed in the repo. Start it from the repo root:
 
 ```bash
-python3 gcode_viewer/server.py output.gcode --host 0.0.0.0 --port 8000
+python3 gcode_viewer/server.py gcode/<scad_basename>.gcode --host 0.0.0.0 --port 8000
 ```
 
 Open `http://localhost:8000/` (or `http://<host-ip>:8000/` from another machine).
@@ -112,4 +114,4 @@ curl -s http://127.0.0.1:8000/api/gcode | python3 -c \
 
 ## 5. Report key print parameters
 
-Always summarize from the effective config in `output.gcode`: support on/off, nozzle and bed temperatures, perimeter/infill/travel/first-layer speeds, material and filament diameter, nozzle size, layer height, retraction, infill density, bed size, model bounding box, layer count, filament usage, and estimated print time.
+Always summarize from the effective config in the generated G-code: support on/off, nozzle and bed temperatures, perimeter/infill/travel/first-layer speeds, material and filament diameter, nozzle size, layer height, retraction, infill density, bed size, model bounding box, layer count, filament usage, and estimated print time.
