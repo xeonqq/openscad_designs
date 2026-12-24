@@ -46,19 +46,30 @@ OpenSCAD may report `Object may not be a valid 2-manifold` for some designs; Pru
 | `retract_length` / `retract_speed` / `deretract_speed` / `retract_lift` | `5` mm / `40` / `25` mm/s / `0.2` mm |
 | `default_acceleration` | `500` mm/s² |
 
+The `start_gcode` and `end_gcode` are adapted from `old_cura/start_end.gcode` (Ender 3 custom Cura start/end): `G28`, `G29` auto bed leveling, two priming lines along Y, and a retract/wipe/present-print ending. PrusaSlicer placeholder syntax differs from Cura: `{machine_depth}` is not valid (use the literal bed depth `235`), and extruder temperatures are vectors (`{first_layer_temperature[0]}` rather than `{first_layer_temperature}`). `M109 S{first_layer_temperature[0]}` is placed at the start so the nozzle reaches printing temperature before `G29` and priming; `G29` requires firmware with a bed-leveling probe.
+
 To change material, temperature, speed, or supports, edit `printer.ini` and re-slice.
 
-## 3. Slice to G-code
+## 3. Choose the orientation that needs the least support, then slice
+
+PrusaSlicer's CLI does **not** search orientations for minimal supports: `--load`/`--export-gcode` slices the model in the orientation it is given, and `support_material_auto = 1` only decides where to place supports for that fixed orientation. (The GUI has an interactive *Optimize orientation → Reduced overhang slopes* tool, but it is not available from the CLI.) When a plain slice warns `Floating bridge anchors` / `Consider enabling supports`, do not simply enable supports in the first orientation — compare the 7 right-angle orientations first and enable supports only for the winner if support is still unavoidable.
+
+`gcode_viewer/optimize_orientation.py` does this automatically:
 
 ```bash
-prusa-slicer \
-  --load printer.ini \
-  --export-gcode \
-  -o output.gcode \
-  model.stl
+python3 gcode_viewer/optimize_orientation.py model.stl --ini printer.ini -o output.gcode
 ```
 
-PrusaSlicer embeds all effective settings and estimates in `output.gcode` comment headers (`; filament used [mm] = ...`, `; estimated printing time (normal mode) = ...`, `; prusaslicer_config = begin` ... `end`). Warnings such as `Floating bridge anchors` mean supports may be needed; consider `support_material = 1` or redesigning the overhang.
+It slices each orientation (`0`, `rx90`, `rx-90`, `rx180`, `ry90`, `ry-90`, `ry180`) with supports off: if PrusaSlicer warns that supports are needed, it also slices with `--support-material=1` and measures the extra filament. It picks the orientation with the least support filament (tie-break: print time), then writes the final `output.gcode` with `--support-material=1` for that placement, or supports off if none were needed.
+
+For `Qbot/pi_camera_v2_mount.scad` the winner is `--rotate-x -90`: 365.5 mm support filament vs 530.4 mm in the original orientation (and 1242–1626 mm for the others), 57m 4s vs 1h 3m 40s, total 2610.47 mm filament, 184 layers, 27.0 mm tall. Equivalent manual command:
+
+```bash
+prusa-slicer --load printer.ini --rotate-x -90 --support-material=1 \
+  --export-gcode -o output.gcode model.stl
+```
+
+PrusaSlicer embeds all effective settings and estimates near the **end** of `output.gcode` (`; filament used [mm] = ...`, `; estimated printing time (normal mode) = ...`, `; prusaslicer_config = begin` ... `end`). Warnings such as `Floating bridge anchors` mean supports may be needed; a design with unavoidable overhangs can also be redesigned to remove them.
 
 ## 4. Render and verify with the 3D viewer server
 

@@ -27,6 +27,7 @@ TYPE_CODE = {
     "Bridge": 3,
     "Overhang": 3,
     "Support": 3,
+    "Support material": 3,
 }
 
 CATEGORY_NAMES = ["Perimeter", "External", "Infill/Solid", "Bridge/Overhang", "Skirt", "Travel"]
