@@ -102,7 +102,7 @@ LEGO_STUD_PITCH    = 8.0;
 // Hollow cylinder alternative
 CENTER_FEATURE = "cylinder";  // "lego" or "cylinder"
 
-CYLINDER_D      = 18;
+CYLINDER_D      = 17;
 CYLINDER_WALL   = 1.2;
 CYLINDER_HEIGHT = 2.0;
 

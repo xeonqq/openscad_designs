@@ -64,6 +64,8 @@ The `start_gcode` and `end_gcode` are adapted from the Ender 3 custom Cura start
 
 G-code output convention: save to `gcode/<scad_basename>_<MATERIAL>_<YYYY-MM-DD>.gcode` (e.g. `Qbot/pi_camera_v2_mount.scad` with `printer_petg.ini` → `gcode/pi_camera_v2_mount_PETG_2026-12-24.gcode`). MATERIAL comes from `filament_type` in the loaded profile(s), and the date is the current local date. The `gcode/` folder and `*.stl` are gitignored.
 
+For easy-to-remove PETG supports, `printer_petg.ini` uses `support_material_style = organic`, `support_material_contact_distance = 0.3` (Z gap), and `support_material_interface_layers = 0`; avoid combining `tree` style with 0 interface layers on PrusaSlicer 2.9.2 (segfault).
+
 To change material, temperature, speed, or supports, edit the chosen profile (`printer_pla.ini` or `printer_petg.ini`) and re-slice. All example commands below use `--load <profile>`; substitute the profile from step 0.
 
 ## 3. Choose the orientation that needs the least support, then slice
