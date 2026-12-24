@@ -45,7 +45,7 @@ def seconds(text):
 def main():
     parser = argparse.ArgumentParser(description="Find the orientation needing the least support and slice it")
     parser.add_argument("stl", nargs="?", default=str(ROOT / "model.stl"))
-    parser.add_argument("--ini", default=str(ROOT / "printer.ini"))
+    parser.add_argument("--ini", default=str(ROOT / "printer_pla.ini"))
     parser.add_argument("-o", "--output", default=str(ROOT / "output.gcode"))
     parser.add_argument("--slicer", default="prusa-slicer")
     args = parser.parse_args()
