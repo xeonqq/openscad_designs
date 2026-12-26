@@ -19,11 +19,11 @@ base_length = 118.2875;
 base_thickness = 4;
 mount_tab_thickness = 3;  // hidden ear thickness (Z = 9..12)
 mount_tab_r = 3.5;        // compact pad around each M3 hole
-mount_tab_reach = 5.3;    // pad around the M3 hole
+mount_tab_reach = 8.3;    // pad around the M3 hole
 mount_tab_intrude = 12;   // long ear rib clipped to the face's inner front surface
 mount_front_margin = 0.8; // ear stays behind the curved front skin
 mount_tab_z = 9;          // above the lower edge of the face so the ear is hidden
-mount_y_from_front = 5;   // matches wing_attach_y = length - 5 in Qbot/motor_base.scad
+mount_y_from_front = 8;   // face M3 hole distance behind the base front edge
 face_front_offset = 3;
 face_z_lift = 20;
 shell_thickness = 2.2;
@@ -320,11 +320,13 @@ module face_on_base() {
 }
 
 // Actual Qbot motor base, shifted from its (0,0) origin into the face's
-// centered frame. Its two wing-attach M3 holes then land exactly on the
-// two hidden mounting ears (x = +/-29, y = length/2 - 5).
+// centered frame. Its two wing-attach M3 holes (wing_attach_y = length - 5)
+// are aligned with the face's two M3 ears whatever mount_y_from_front is.
+base_wing_hole_from_front = 5;
 module base_reference() {
     color("gray", 0.25)
-        translate([-base_width/2, -base_length/2, 0])
+        translate([-base_width/2,
+                   mount_hole_y - (base_length - base_wing_hole_from_front), 0])
             difference() {
                 union() {
                     base_with_screw_holes();
