@@ -36,7 +36,7 @@ base_front_y = base_length/2;
 mount_hole_y = base_front_y - mount_y_from_front;
 face_origin_y = base_front_y - face_front_offset;
 
-show_base_reference = true;
+show_base_reference = false;
 
 module face_pose() {
     translate([0, face_origin_y, face_z_lift])
