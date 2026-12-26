@@ -12,16 +12,68 @@ mount_spacing = 58;       // centers at +/-29 mm
 mount_hole_d = 3.2;       // M3 clearance
 mount_y = -1.0;
 
+base_width = 138.875;
+base_length = 118.2875;
+base_thickness = 4;
+mount_pad_r = 7;
+mount_tab_h = 4;
+mount_y_from_front = 5;
+face_front_offset = 3;
+face_z_lift = 20;
+shell_thickness = 2.2;
+
+mount_x = mount_spacing/2;
+base_front_y = base_length/2;
+mount_hole_y = base_front_y - mount_y_from_front;
+face_origin_y = base_front_y - face_front_offset;
+
+show_base_reference = false;
+
+module face_pose() {
+    translate([0, face_origin_y, face_z_lift])
+        rotate([0, 180, 0]) rotate([-90, 0, 0])
+            children();
+}
+
+module body_ellipsoids(inset=0) {
+    translate([-39,  4.0, 0.6]) scale([9.0-inset, 12.0-inset, 2.8-inset]) sphere(r=1);
+    translate([-22,  1.0, 3.5]) scale([13.0-inset, 17.0-inset, 3.8-inset]) sphere(r=1);
+    translate([  0, -1.0, 5.2]) scale([17.0-inset, 19.0-inset, 4.1-inset]) sphere(r=1);
+    translate([ 22,  1.0, 3.5]) scale([13.0-inset, 17.0-inset, 3.8-inset]) sphere(r=1);
+    translate([ 39,  4.0, 0.6]) scale([9.0-inset, 12.0-inset, 2.8-inset]) sphere(r=1);
+}
+
 // Curved body: ellipsoidal sections create a forward-bowed center
 // and swept-back shoulders rather than a flat backing plate.
 module body_core() {
+    hull() body_ellipsoids();
+}
+
+module body_footprint_2d() {
     hull() {
-        // Nose projects forward (negative Y); outer shoulders sweep rearward.
-        translate([-39,  4.0, 0.6]) scale([9.0, 12.0, 2.8]) sphere(r=1);
-        translate([-22,  1.0, 3.5]) scale([13.0, 17.0, 3.8]) sphere(r=1);
-        translate([  0, -1.0, 5.2]) scale([17.0, 19.0, 4.1]) sphere(r=1);
-        translate([ 22,  1.0, 3.5]) scale([13.0, 17.0, 3.8]) sphere(r=1);
-        translate([ 39,  4.0, 0.6]) scale([9.0, 12.0, 2.8]) sphere(r=1);
+        translate([-39,  4.0]) scale([9.0, 12.0]) circle(r=1);
+        translate([-22,  1.0]) scale([13.0, 17.0]) circle(r=1);
+        translate([  0, -1.0]) scale([17.0, 19.0]) circle(r=1);
+        translate([ 22,  1.0]) scale([13.0, 17.0]) circle(r=1);
+        translate([ 39,  4.0]) scale([9.0, 12.0]) circle(r=1);
+    }
+}
+
+module body_shell(t=shell_thickness) {
+    union() {
+        difference() {
+            body_core();
+            translate([0, 0, -t]) body_core();
+        }
+        intersection() {
+            body_core();
+            translate([0, 0, -10])
+                linear_extrude(height=30)
+                    difference() {
+                        body_footprint_2d();
+                        offset(delta=-t) body_footprint_2d();
+                    }
+        }
     }
 }
 
@@ -41,8 +93,6 @@ module body_cuts() {
         translate([s*7.4, 0, -10])
             linear_extrude(height=30)
                 kidney_shape(11.9, 22.0);
-        //translate([s*mount_spacing/2, mount_y, -10])
-            //cylinder(d=mount_hole_d, h=30);
     }
 }
 
@@ -111,7 +161,15 @@ module lamp_pockets() {
             linear_extrude(height=8)
                 if (s < 0) mirror([1,0,0]) lamp_shape();
                 else lamp_shape();
-                    }
+}
+
+module lamp_backings() {
+    for (s=[-1,1])
+        translate([s*36.0, 4.0, 0.5])
+            linear_extrude(height=2.5)
+                if (s < 0) mirror([1,0,0]) lamp_shape();
+                else lamp_shape();
+}
 
 // Two visible light bars per headlamp, following the angled lamp shape
 module lamp_leds() {
@@ -131,7 +189,6 @@ module lamp_leds() {
 // Raised, tapered center blade gives the front a pointed shark-nose profile
 module shark_nose_blade() {
     hull() {
-        // Fine forward tip, rising into a broad center ridge toward the bonnet.
         translate([0,-26.0,2.2]) scale([0.75,1.1,0.45]) sphere(r=1);
         translate([0,-19.0,4.8]) scale([2.0,4.2,0.75]) sphere(r=1);
         translate([0,-10.0,7.5]) scale([4.8,5.2,0.95]) sphere(r=1);
@@ -164,10 +221,13 @@ module lower_lip() {
     }
 }
 
-module front_face() {
+module front_face_local() {
     union() {
         difference() {
-            body_core();
+            union() {
+                body_shell();
+                lamp_backings();
+            }
             body_cuts();
             lamp_pockets();
         }
@@ -175,9 +235,58 @@ module front_face() {
         //grille_slats();
         lamp_leds();
         //shark_nose_blade();
-       // cheek_ribs();
+        //cheek_ribs();
         //lower_lip();
     }
 }
 
-front_face();
+module mount_brackets() {
+    for (s=[-1,1]) {
+        hull() {
+            translate([s*mount_x, mount_hole_y, 0])
+                cylinder(h=mount_tab_h, r=mount_pad_r);
+            translate([s*mount_x, mount_hole_y + 4.5, 8])
+                cylinder(h=4, r=3.5);
+        }
+    }
+}
+
+module mount_holes() {
+    for (s=[-1,1])
+        translate([s*mount_x, mount_hole_y, -1])
+            cylinder(h=mount_tab_h + 2, d=mount_hole_d);
+}
+
+module front_face() {
+    difference() {
+        union() {
+            face_pose() front_face_local();
+            mount_brackets();
+        }
+        mount_holes();
+    }
+}
+
+module face_on_base() {
+    translate([0, 0, base_thickness]) front_face();
+}
+
+module base_reference() {
+    color("gray", 0.25)
+        difference() {
+            translate([-base_width/2, -base_length/2, 0])
+                cube([base_width, base_length, base_thickness]);
+            for (s=[-1,1])
+                translate([s*mount_x, mount_hole_y, -1])
+                    cylinder(h=base_thickness + 2, d=mount_hole_d);
+        }
+}
+
+if (show_base_reference) {
+    base_reference();
+    front_face();
+} else {
+    front_face();
+}
+
+echo("BMW face mount holes:", [[-mount_x, mount_hole_y], [mount_x, mount_hole_y]]);
