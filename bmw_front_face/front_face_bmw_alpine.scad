@@ -3,6 +3,8 @@
   Curved, sculpted BMW/Alpine-inspired model-car front fascia.
   Units: mm. Front faces +Z. Render with OpenSCAD F6.
 */
+use <../Qbot/motor_base.scad>;
+
 $fn = 36;
 
 // Envelope and motor-base interface
@@ -17,9 +19,11 @@ base_length = 118.2875;
 base_thickness = 4;
 mount_tab_thickness = 3;  // hidden ear thickness (Z = 9..12)
 mount_tab_r = 3.5;        // compact pad around each M3 hole
-mount_tab_reach = 5.3;    // ear front edge stays behind the curved face surface
+mount_tab_reach = 5.3;    // pad around the M3 hole
+mount_tab_intrude = 12;   // long ear rib clipped to the face's inner front surface
+mount_front_margin = 0.8; // ear stays behind the curved front skin
 mount_tab_z = 9;          // above the lower edge of the face so the ear is hidden
-mount_y_from_front = 4;   // matches wing_attach_y = length - 5 in Qbot/motor_base.scad
+mount_y_from_front = 5;   // matches wing_attach_y = length - 5 in Qbot/motor_base.scad
 face_front_offset = 3;
 face_z_lift = 20;
 shell_thickness = 2.2;
@@ -32,7 +36,7 @@ base_front_y = base_length/2;
 mount_hole_y = base_front_y - mount_y_from_front;
 face_origin_y = base_front_y - face_front_offset;
 
-show_base_reference = false;
+show_base_reference = true;
 
 module face_pose() {
     translate([0, face_origin_y, face_z_lift])
@@ -200,8 +204,8 @@ module lamp_led_slot_bars() {
         }
 }
 
-// Cut the LED grooves into the curved recess floor, leaving 0.6 mm of shell
-// underneath so separate LED bars can be seated in the headlamps later.
+// Cut the LED-shaped grooves into the curved recess floor so separate
+// LED bars can be seated in the headlamps later.
 module lamp_led_slots() {
     intersection() {
         lamp_led_slot_bars();
@@ -263,25 +267,41 @@ module front_face_local() {
     }
 }
 
-// Two compact M3 mounting ears completely hidden behind the face.
+// Two M3 mounting ears completely hidden behind the face.
 // Holes align with the two front M3 holes in Qbot/motor_base.scad
 // (wing_attach_hole_pattern: x = +/-29, y = length/2 - 5, d = 3.2).
-// The ears sit at Z = 9..12 (inside the face silhouette and behind its front
-// surface); a long M3 screw passes up from the base and is fixed with a nut.
+// Each ear extends forward along Y deep into the face shell, trimmed by the
+// curved front surface minus mount_front_margin so it never shows from the
+// front; a long M3 screw passes up from the base and is fixed with a nut.
 module mount_tabs() {
     for (s=[-1,1]) {
-        translate([s*mount_x, mount_hole_y, mount_tab_z])
-            linear_extrude(height=mount_tab_thickness)
-                hull() {
-                    translate([0, -2.0]) circle(r=mount_tab_r);
-                    translate([0, mount_tab_reach - mount_tab_r]) circle(r=mount_tab_r);
-                }
+        union() {
+            // Compact pad carrying the M3 hole
+            translate([s*mount_x, mount_hole_y, mount_tab_z])
+                linear_extrude(height=mount_tab_thickness)
+                    hull() {
+                        translate([0, -2.0]) circle(r=mount_tab_r);
+                        translate([0, mount_tab_reach - mount_tab_r]) circle(r=mount_tab_r);
+                    }
+            // Long rib intruding into the face, conformal with the front skin
+            intersection() {
+                translate([s*mount_x, mount_hole_y, mount_tab_z])
+                    linear_extrude(height=mount_tab_thickness)
+                        hull() {
+                            translate([0, -2.0]) circle(r=mount_tab_r);
+                            translate([0, mount_tab_intrude]) circle(r=mount_tab_r);
+                        }
+                face_pose()
+                    translate([0, 0, -mount_front_margin])
+                        body_core();
+            }
+        }
     }
 }
 
 module mount_holes() {
     for (s=[-1,1])
-        translate([s*mount_x, mount_hole_y-2, -1])
+        translate([s*mount_x, mount_hole_y, -1])
             cylinder(h=mount_tab_z + mount_tab_thickness + 2, d=mount_hole_d);
 }
 
@@ -299,15 +319,20 @@ module face_on_base() {
     translate([0, 0, base_thickness]) front_face();
 }
 
+// Actual Qbot motor base, shifted from its (0,0) origin into the face's
+// centered frame. Its two wing-attach M3 holes then land exactly on the
+// two hidden mounting ears (x = +/-29, y = length/2 - 5).
 module base_reference() {
     color("gray", 0.25)
-        difference() {
-            translate([-base_width/2, -base_length/2, 0])
-                cube([base_width, base_length, base_thickness]);
-            for (s=[-1,1])
-                translate([s*mount_x, mount_hole_y, -1])
-                    cylinder(h=base_thickness + 2, d=mount_hole_d);
-        }
+        translate([-base_width/2, -base_length/2, 0])
+            difference() {
+                union() {
+                    base_with_screw_holes();
+                    base_wing_attach_pads();
+                    battery_front_stop();
+                }
+                wing_attach_hole_pattern();
+            }
 }
 
 if (show_base_reference) {
