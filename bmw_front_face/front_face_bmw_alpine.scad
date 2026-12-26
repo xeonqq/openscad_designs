@@ -21,6 +21,9 @@ mount_y_from_front = 5;
 face_front_offset = 3;
 face_z_lift = 20;
 shell_thickness = 2.2;
+lamp_recess = 1.0;      // curved headlamp recess depth into the front skin
+lamp_led_rise = 0.45;   // LED bar height above the recess floor
+lamp_led_embed = 0.5;   // LED bar overlap into the shell floor for a solid union
 
 mount_x = mount_spacing/2;
 base_front_y = base_length/2;
@@ -154,34 +157,55 @@ module lamp_shape(w=13.0,h=6.4) {
     ]);
 }
 
-// Shallow recessed lamp pockets; LEDs sit in the pocket
-module lamp_pockets() {
+// Footprint of the two headlamp recesses (true left/right mirrors)
+module lamp_footprints() {
     for (s=[-1,1])
-        translate([s*36.0, 4.0, 1.35])
-            linear_extrude(height=8)
+        translate([s*36.0, 4.0, -10])
+            linear_extrude(height=30)
                 if (s < 0) mirror([1,0,0]) lamp_shape();
                 else lamp_shape();
 }
 
-module lamp_backings() {
-    for (s=[-1,1])
-        translate([s*36.0, 4.0, 0.5])
-            linear_extrude(height=2.5)
-                if (s < 0) mirror([1,0,0]) lamp_shape();
-                else lamp_shape();
+// Curved recesses: remove only the frontmost lamp_recess mm of the body
+// within each lamp footprint so the shell keeps a continuous 1.2 mm floor.
+module lamp_pockets() {
+    intersection() {
+        lamp_footprints();
+        difference() {
+            body_core();
+            translate([0, 0, -lamp_recess]) body_core();
+        }
+    }
 }
 
 // Two visible light bars per headlamp, following the angled lamp shape
+module lamp_led_detail() {
+    rotate([0,0,7])
+        for (dy=[-1.35,1.35])
+            translate([0,dy,0])
+                linear_extrude(height=30)
+                    hull() {
+                        translate([-4.4,0]) circle(d=0.95);
+                        translate([ 4.0,0]) circle(d=0.95);
+                    }
+}
+
+module lamp_led_bars() {
+    for (s=[-1,1])
+        translate([s*36.0, 4.0, -10]) {
+            if (s < 0) mirror([1,0,0]) lamp_led_detail();
+            else lamp_led_detail();
+        }
+}
+
+// Conform the LED bars to the recess floor and embed them into it so they
+// print as part of the fascia instead of floating inside the pocket.
 module lamp_leds() {
-    for (s=[-1,1]) {
-        translate([s*36.0, 4.0, 1.55]) {
-            for (dy=[-1.35,1.35])
-                translate([0,dy,0])
-                    rotate([0,0,s*7])
-                        hull() {
-                            translate([-4.4,0,0]) cylinder(d=0.95,h=0.5);
-                            translate([ 4.0,0,0]) cylinder(d=0.95,h=0.5);
-                        }
+    intersection() {
+        lamp_led_bars();
+        difference() {
+            translate([0, 0, lamp_led_rise - lamp_recess]) body_core();
+            translate([0, 0, -lamp_recess - lamp_led_embed]) body_core();
         }
     }
 }
@@ -224,10 +248,7 @@ module lower_lip() {
 module front_face_local() {
     union() {
         difference() {
-            union() {
-                body_shell();
-                lamp_backings();
-            }
+            body_shell();
             body_cuts();
             lamp_pockets();
         }
