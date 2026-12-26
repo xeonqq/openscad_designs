@@ -15,9 +15,11 @@ mount_y = -1.0;
 base_width = 138.875;
 base_length = 118.2875;
 base_thickness = 4;
-mount_pad_r = 7;
-mount_tab_h = 4;
-mount_y_from_front = 5;
+mount_tab_thickness = 3;  // hidden ear thickness (Z = 9..12)
+mount_tab_r = 3.5;        // compact pad around each M3 hole
+mount_tab_reach = 5.3;    // ear front edge stays behind the curved face surface
+mount_tab_z = 9;          // above the lower edge of the face so the ear is hidden
+mount_y_from_front = 4;   // matches wing_attach_y = length - 5 in Qbot/motor_base.scad
 face_front_offset = 3;
 face_z_lift = 20;
 shell_thickness = 2.2;
@@ -261,28 +263,33 @@ module front_face_local() {
     }
 }
 
-module mount_brackets() {
+// Two compact M3 mounting ears completely hidden behind the face.
+// Holes align with the two front M3 holes in Qbot/motor_base.scad
+// (wing_attach_hole_pattern: x = +/-29, y = length/2 - 5, d = 3.2).
+// The ears sit at Z = 9..12 (inside the face silhouette and behind its front
+// surface); a long M3 screw passes up from the base and is fixed with a nut.
+module mount_tabs() {
     for (s=[-1,1]) {
-        hull() {
-            translate([s*mount_x, mount_hole_y, 0])
-                cylinder(h=mount_tab_h, r=mount_pad_r);
-            translate([s*mount_x, mount_hole_y + 4.5, 8])
-                cylinder(h=4, r=3.5);
-        }
+        translate([s*mount_x, mount_hole_y, mount_tab_z])
+            linear_extrude(height=mount_tab_thickness)
+                hull() {
+                    translate([0, -2.0]) circle(r=mount_tab_r);
+                    translate([0, mount_tab_reach - mount_tab_r]) circle(r=mount_tab_r);
+                }
     }
 }
 
 module mount_holes() {
     for (s=[-1,1])
-        translate([s*mount_x, mount_hole_y, -1])
-            cylinder(h=mount_tab_h + 2, d=mount_hole_d);
+        translate([s*mount_x, mount_hole_y-2, -1])
+            cylinder(h=mount_tab_z + mount_tab_thickness + 2, d=mount_hole_d);
 }
 
 module front_face() {
     difference() {
         union() {
             face_pose() front_face_local();
-            mount_brackets();
+            mount_tabs();
         }
         mount_holes();
     }
