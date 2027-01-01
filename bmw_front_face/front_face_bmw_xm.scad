@@ -1,5 +1,5 @@
 /*
-  front_face_bmw_alpine.scad
+  front_face_bmw_xm.scad
   Curved, sculpted BMW XM-inspired model-car front fascia.
   Units: mm. Front faces +Z. Render with OpenSCAD F6.
 
