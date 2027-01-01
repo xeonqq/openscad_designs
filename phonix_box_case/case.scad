@@ -126,18 +126,43 @@ boss_embed = 0.5;            // merge overlap into the plate shell
 // Vertical slot through the right side plate: card width along Y,
 // slot thickness along Z. Change microsd_side to "left" if needed.
 microsd_side = "right";
-microsd_center_y = 0;
-microsd_center_z = 10;
+microsd_center_y = -15;      // shifted toward the bottom plate (-Y)
+microsd_center_z = 40;       // toward back plate B / its side-tab end
 microsd_width = 11.5;        // along case height (Y), vertical
 microsd_thickness = 2.;     // along box depth (Z)
 
 // LED light openings: 7 circular-arc slots on the top plate
 led_count = 7;
-led_ring_radius = 16;
+led_ring_radius = 15;
 led_arc_width = 2.0;         // radial width of each arc
 led_arc_angle = 30;          // angular length of each arc (degrees)
 led_ring_center_x = 0;
 led_ring_center_z = depth / 2;
+
+// ESP32-S3-CAM board mounting holes on the bottom plate (4 holes)
+// Verified from Waveshare ESP32-S3-CAM-OVxxxx (Rev 1.1) dimensions:
+//   board outline 37.0 x 37.0 mm, corner radius 2.25 mm
+//   hole pattern 32.60 x 32.60 mm (hole centers 2.2 mm from board edges)
+//   board mounting holes approx. 2.5 mm dia (fits M2 / M2.5 hardware)
+// Note: Espressif ESP32-S3-DevKitC-1 has no mounting holes.
+esp32_hole_spacing_x = 32.6; // hole center spacing along X
+esp32_hole_spacing_z = 32.6; // hole center spacing along Z (depth)
+esp32_center_x = 0;
+esp32_center_z = depth / 2;
+esp32_hole_d = 2.8;          // M2.5 screw clearance through bottom plate
+
+// MH-ET LIVE ESP32-S3 mounting holes on the top plate (4 holes)
+// Board outline: 37.5 x 25.0 mm (placed at top, width along X, depth along Z)
+// Outer-hole pattern from the image (center-to-center distances):
+//   horizontal spacing 33.0 mm, vertical spacing 21.0 mm
+//   all four outer corner positions are cut
+top_board_center_x = 0;
+top_board_center_z = depth / 2;
+top_board_hole_spacing_x = 33.0;
+top_board_hole_spacing_z = 21.0;
+top_board_hole_d = 2.2;      // M2 screw clearance
+top_board_head_cb_d = 4.2;   // M2 screw head counterbore
+top_board_head_cb_depth = 1.6; // lets the M2 head sit below the top surface
 
 // ==========================================
 // Rounded rectangle
@@ -551,6 +576,44 @@ module led_arc_cutouts() {
                             );
 }
 
+// 4 mounting holes matching the 33 x 21 mm outer-hole pattern
+module top_board_mount_holes() {
+    hole_offsets = [
+        [-top_board_hole_spacing_x / 2, -top_board_hole_spacing_z / 2],
+        [ top_board_hole_spacing_x / 2, -top_board_hole_spacing_z / 2],
+        [-top_board_hole_spacing_x / 2,  top_board_hole_spacing_z / 2],
+        [ top_board_hole_spacing_x / 2,  top_board_hole_spacing_z / 2]
+    ];
+
+    for (p = hole_offsets) {
+        // M2 clearance hole through the top wall
+        translate([
+            top_board_center_x + p[0],
+            outer_height / 2 + 1,
+            top_board_center_z + p[1]
+        ])
+            rotate([90, 0, 0])
+                cylinder(
+                    h = side_thickness + 2,
+                    d = top_board_hole_d,
+                    $fn = 48
+                );
+
+        // Counterbore from the outside top surface for the M2 screw head
+        translate([
+            top_board_center_x + p[0],
+            outer_height / 2 + 1,
+            top_board_center_z + p[1]
+        ])
+            rotate([90, 0, 0])
+                cylinder(
+                    h = top_board_head_cb_depth + 1,
+                    d = top_board_head_cb_d,
+                    $fn = 48
+                );
+    }
+}
+
 module top_plate() {
     difference() {
         union() {
@@ -560,6 +623,7 @@ module top_plate() {
         }
         top_slots();
         led_arc_cutouts();
+        top_board_mount_holes();
         boss_screw_holes(+1);
     }
 }
@@ -590,6 +654,23 @@ module bottom_slots() {
         );
 }
 
+// 4 mounting holes through the bottom plate for the ESP32-S3 board
+module esp32_mount_holes() {
+    for (x = [-esp32_hole_spacing_x / 2, esp32_hole_spacing_x / 2])
+        for (z = [-esp32_hole_spacing_z / 2, esp32_hole_spacing_z / 2])
+            translate([
+                esp32_center_x + x,
+                -outer_height / 2 - 1,
+                esp32_center_z + z
+            ])
+                rotate([-90, 0, 0])
+                    cylinder(
+                        h = side_thickness + 2,
+                        d = esp32_hole_d,
+                        $fn = 48
+                    );
+}
+
 module bottom_plate() {
     difference() {
         union() {
@@ -598,6 +679,7 @@ module bottom_plate() {
             corner_bosses_3d(-1);
         }
         bottom_slots();
+        esp32_mount_holes();
         boss_screw_holes(-1);
     }
 }
