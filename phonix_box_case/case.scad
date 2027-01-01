@@ -131,6 +131,12 @@ microsd_center_z = 40;       // toward back plate B / its side-tab end
 microsd_width = 11.5;        // along case height (Y), vertical
 microsd_thickness = 2.;     // along box depth (Z)
 
+// USB Type-C charging opening, centered on the left plate
+usbc_center_y = 0;           // vertical center of left plate
+usbc_center_z = depth / 2;   // middle along box depth
+usbc_width = 13.0;           // along box depth (Z), clearance for plug/cable head
+usbc_height = 7.0;           // along case height (Y), clearance for plug/cable head
+
 // LED light openings: 7 circular-arc slots on the top plate
 led_count = 7;
 led_ring_radius = 15;
@@ -709,6 +715,31 @@ module microsd_opening_cut(sign_x) {
     }
 }
 
+// USB Type-C capsule-shaped cut through the left wall.
+// sign_x = -1 left wall, +1 right wall
+module usbc_opening_cut(sign_x) {
+    x_start = sign_x > 0
+        ? a_width / 2 - 1
+        : -outer_width / 2 - 1;
+    cut_length = side_thickness + 2;
+    end_offset = (usbc_width - usbc_height) / 2;
+
+    hull() {
+        for (z_off = [-end_offset, end_offset])
+            translate([
+                x_start,
+                usbc_center_y,
+                usbc_center_z + z_off
+            ])
+                rotate([0, 90, 0])
+                    cylinder(
+                        h = cut_length,
+                        d = usbc_height,
+                        $fn = 48
+                    );
+    }
+}
+
 // ==========================================
 // Left / right plates with M3 wall holes
 // ==========================================
@@ -758,6 +789,9 @@ module left_plate() {
         if (microsd_side == "left")
             microsd_opening_cut(-1);
 
+        // USB Type-C charging opening
+        usbc_opening_cut(-1);
+
         side_wall_screw_holes(-1);
     }
 }
@@ -801,7 +835,7 @@ plate_a_color = "Gold";
 plate_b_color = "SandyBrown";
 bottom_plate_color = "Goldenrod";
 left_plate_color = "Khaki";
-right_plate_color = "BurlyWood";
+right_plate_color = "blue";//"BurlyWood";
 
 module assembly() {
     // Front plate A
