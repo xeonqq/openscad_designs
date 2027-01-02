@@ -170,6 +170,11 @@ top_board_hole_d = 2.2;      // M2 screw clearance
 top_board_head_cb_d = 4.2;   // M2 screw head counterbore
 top_board_head_cb_depth = 1.6; // lets the M2 head sit below the top surface
 
+// Sound adjustment knob hole on the top plate, right side
+knob_hole_d = 6.8;
+knob_center_x = 29.0;        // near the right edge of the flat top
+knob_center_z = depth / 2;
+
 // ==========================================
 // Rounded rectangle
 // ==========================================
@@ -620,6 +625,17 @@ module top_board_mount_holes() {
     }
 }
 
+// Sound adjustment knob hole through the top plate
+module top_knob_hole() {
+    translate([knob_center_x, outer_height / 2 + 1, knob_center_z])
+        rotate([90, 0, 0])
+            cylinder(
+                h = side_thickness + 2,
+                d = knob_hole_d,
+                $fn = 64
+            );
+}
+
 module top_plate() {
     difference() {
         union() {
@@ -630,6 +646,7 @@ module top_plate() {
         top_slots();
         led_arc_cutouts();
         top_board_mount_holes();
+        top_knob_hole();
         boss_screw_holes(+1);
     }
 }
